@@ -12,7 +12,19 @@ want('res',4,'response',questions[3].starter);
 want('va',2,'value','NSInteger value = SlowSquare(n);');
 want('di',1,'dispatch_async');
 want('ur',4,'url');
-assert.equal(suggest('NSL')[0].label,'NSLog');
+for(const prefix of ['ns','NS','Ns','nS']) {
+  const items=suggest(prefix);
+  assert.deepEqual(items.slice(0,3).map(x=>x.label),['NSString','NSArray','NSDictionary']);
+  assert(items.every(x=>x.snippet===x.label));
+  assert(items.some(x=>x.label==='NSLog'));
+}
+for(const prefix of ['nsl','NSL','NsL']) {
+  const logs=suggest(prefix).filter(x=>x.label==='NSLog');
+  assert.deepEqual(logs.map(x=>buildText(x,'','').text),['NSLog(@"");','NSLog']);
+}
+assert.equal(suggest('nsst')[0].label,'NSString');
+assert.equal(suggest('nsurl')[0].label,'NSURLSession');
+assert.equal(suggest('nsec')[0].label,'NSEC_PER_SEC');
 assert.equal(suggest('dis')[0].detail,'异步提交到主队列');
 assert.equal(suggest('dis')[1].detail,'异步提交到全局队列');
 assert.equal(suggest('hidden',1,'// NSString *hidden = nil;').length,0);

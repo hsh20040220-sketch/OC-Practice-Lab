@@ -5,7 +5,7 @@ const ObjectiveCHints = (() => {
     items.push({label, detail, snippet: snippet || label, aliases});
   const simple = (names, detail) => names.split(' ').forEach(name => add(name, detail));
 
-  add('NSLog', '打印日志', 'NSLog(@"|");', 'log');
+  add('NSLog', '日志模板', 'NSLog(@"|");', 'log');
   add('dispatch_async', '异步提交到主队列',
     'dispatch_async(dispatch_get_main_queue(), ^{\n    |\n});', 'async main');
   add('dispatch_async', '异步提交到全局队列',
@@ -30,8 +30,11 @@ const ObjectiveCHints = (() => {
   add('dispatch_time', '计算派发时间', 'dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)');
   add('block', '无参 Block', '^{\n    |\n}');
   simple('dispatch_queue_t dispatch_group_t dispatch_block_t dispatch_time_t dispatch_semaphore_t', 'GCD 类型');
-  simple('DISPATCH_QUEUE_SERIAL DISPATCH_QUEUE_CONCURRENT DISPATCH_TIME_NOW DISPATCH_TIME_FOREVER NSEC_PER_SEC NSEC_PER_MSEC QOS_CLASS_DEFAULT QOS_CLASS_USER_INITIATED QOS_CLASS_BACKGROUND QOS_CLASS_UTILITY', 'GCD 常量');
-  simple('NSString NSInteger NSUInteger NSNumber NSArray NSDictionary NSData NSError NSJSONSerialization NSURLSession NSURLSessionDataTask NSURLRequest NSURLResponse NSHTTPURLResponse NSURL NSThread NSOperationQueue NSRunLoop NSRange NSNull NSMutableString NSMutableArray NSMutableDictionary NSMutableURLRequest NSObject NSTimeInterval', 'Foundation 类型');
+  simple('DISPATCH_QUEUE_SERIAL DISPATCH_QUEUE_CONCURRENT DISPATCH_TIME_NOW DISPATCH_TIME_FOREVER QOS_CLASS_DEFAULT QOS_CLASS_USER_INITIATED QOS_CLASS_BACKGROUND QOS_CLASS_UTILITY', 'GCD 常量');
+  simple('NSString NSArray NSDictionary NSNumber NSInteger NSUInteger', 'Foundation 类型');
+  add('NSLog', '仅函数名');
+  simple('NSData NSError NSJSONSerialization NSURLSession NSURLSessionDataTask NSURLRequest NSURLResponse NSHTTPURLResponse NSURL NSThread NSOperationQueue NSRunLoop NSRange NSNull NSMutableString NSMutableArray NSMutableDictionary NSMutableURLRequest NSObject NSTimeInterval', 'Foundation 类型');
+  simple('NSEC_PER_SEC NSEC_PER_MSEC', 'GCD 常量');
   simple('NSUTF8StringEncoding NSURLErrorDomain NSURLErrorTimedOut NSURLErrorCancelled NSURLErrorNotConnectedToInternet', 'Foundation 常量');
   simple('statusCode localizedDescription domain code integerValue stringValue class isMainThread currentThread mainThread sharedSession length count alloc init new', '属性或方法');
   add('resume', '启动或恢复任务');
@@ -80,7 +83,10 @@ const ObjectiveCHints = (() => {
       if (needle.length>=3 && x.label.toLowerCase().includes(needle)) return 3;
       return 4;
     }
-    return pool.filter(x=>rank(x)<4 && !(x.label===prefix && x.snippet===prefix))
+    // NS alone names a family of symbols. Wait for a more specific prefix
+    // before offering code templates, so Tab cannot insert a whole call here.
+    return pool.filter(x=>needle!=='ns' || x.snippet===x.label)
+      .filter(x=>rank(x)<4 && !(x.label===prefix && x.snippet===prefix))
       .sort((a,b)=>rank(a)-rank(b)).slice(0,24);
   }
   function buildText(item,indent,suffix) {
@@ -110,30 +116,40 @@ const ObjectiveCHints = (() => {
       const indent=line.match(/^\s*/)[0];
       const options=candidates(prefix,getSignature(),cm.getRange({line:0,ch:0},from));
       if(!options.length)return null;
-      const list=options.map(item=>({
-        text:item.label,
-        displayText:item.label+' · '+item.detail,
-        render(node){
-          const name=document.createElement('span'), detail=document.createElement('small');
-          name.textContent=item.label;detail.textContent=item.detail;node.append(name,detail);
-        },
-        hint(instance){
-          const insert=buildText(item,indent,line.slice(to.ch));
-          const index=instance.indexFromPos(from);
-          instance.replaceRange(insert.text,from,to,'complete');
-          instance.setCursor(instance.posFromIndex(index+insert.offset));
-        }
-      }));
-      return {from,to,list};
+      const suffix=line.slice(to.ch);
+      const list=options.filter(item=>
+        !(item.label==='NSLog' && item.snippet!==item.label && /^\s*\(/.test(suffix))
+      ).map(item=>{
+        const insert=buildText(item,indent,suffix);
+        const preview=item.label==='NSLog' ? insert.text : item.label;
+        return {
+          text:item.label,
+          displayText:preview+' · '+item.detail,
+          render(node){
+            const name=document.createElement('span'), detail=document.createElement('small');
+            name.textContent=preview;detail.textContent=item.detail;node.append(name,detail);
+          },
+          hint(instance){
+            const index=instance.indexFromPos(from);
+            instance.replaceRange(insert.text,from,to,'complete');
+            instance.setCursor(instance.posFromIndex(index+insert.offset));
+          }
+        };
+      });
+      return list.length ? {from,to,list} : null;
     }
     function show(manual) {
       if(!find(editor,manual))return;
       editor.showHint({hint:cm=>find(cm,manual), completeSingle:false, closeOnPick:true});
     }
     editor.on('inputRead',(cm,change)=>{
-      if (composing || change.origin!=='+input' || cm.state.completionActive ||
-          !/[\w]$/.test(change.text[0]))return;
-      show(false);
+      if (composing || change.origin!=='+input')return;
+      // Finish CodeMirror's cursor callbacks before refreshing the keymap.
+      // Waiting for a paint instead can leave the previous prefix selected.
+      queueMicrotask(()=>{
+        cm.closeHint();
+        if (/[\w]$/.test(change.text[0]))show(false);
+      });
     });
     editor.addKeyMap({'Alt-/':()=>show(true),'Ctrl-Space':()=>show(true)});
     button.addEventListener('mousedown',e=>e.preventDefault());

@@ -70,7 +70,7 @@ function renderStory(){
   h+='<h1>'+esc(q.lesson[0])+'</h1>'+q.lesson.slice(1).map((s,i)=>'<div class="step"><b>'+(i+1)+'</b>'+rich(s)+'</div>').join('');
   if(q.id>=4&&q.id<=8)h+='<div class="box">创建任务 → 调用 resume → 继续原来的工作<br>收到数据或错误 → 执行回调 → 按需回到主线程</div>';
   else h+='<div class="box">运行后点“执行过程”，观察当前方法何时返回。即使几行都显示 0 ms，也可以按记录顺序阅读。</div>';
-  h+='<h3>代码补全</h3><p>输入 <code>dis</code> 或 <code>NSL</code> 会列出常用写法。按 ↑ ↓ 选择，用 Tab 或回车插入，按 Esc 收起。点击「补全」或按 ⌥ / 也可以打开候选列表。注释和字符串里不弹出。</p>';
+  h+='<h3>代码补全</h3><p>输入 <code>ns</code> 查看常用类型，输入 <code>nsl</code> 选择日志模板或仅函数名，输入 <code>dis</code> 查看 GCD 写法。按 ↑ ↓ 选择，用 Tab 或回车插入，按 Esc 收起。点击「补全」或按 ⌥ / 也可以打开候选列表。注释和字符串里不弹出。</p>';
   h+='<h3>编辑器快捷键</h3><p>⌘ ↵　运行当前输入<br>⌘ ⇧ ↵　提交全部用例<br>⌘ /　切换行注释<br>⌘ Z　撤销修改</p>';
   h+='<p class="subtle">本机 Clang · Foundation · GCD · 无 UIKit<br>输入的代码会在这台 Mac 上执行，只运行你理解的内容。</p>';
  }else{
