@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny file-read-data (require-all (require-any (subpath "/Users") (subpath "/Volumes") (subpath "/private/var/folders") (subpath "/private/tmp")) (require-not (subpath (param "BUILD")))))
+(deny file-write* (require-not (subpath (param "BUILD"))))
+(deny network-outbound network-inbound)
+(allow file-write* (literal "/dev/null"))

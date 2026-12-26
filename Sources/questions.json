@@ -1,0 +1,484 @@
+[
+  {
+    "id": 1,
+    "title": "让 B 最后打印",
+    "section": "GCD 基础",
+    "signature": "void solve(NSString *input)",
+    "goal": "在两行日志之间，异步提交一个任务到`主队列`，让它在当前方法返回后打印输入。保留 A 和 C 的位置。",
+    "provided": "调用 `solve` 时已经在主线程上。变量 `input` 是传入的字符串，第一组为 `@\"B\"`。只写大括号里面的代码。",
+    "lesson": [
+      "方法调用和任务提交",
+      "普通方法返回时，先继续执行调用处的下一行。这里的 A、C 都属于当前调用。",
+      "`dispatch_async(队列, ^{ … });` 提交整个 Block。主队列上的新任务要等主线程交还控制权。",
+      "每次 `NSLog` 对应一条输出。评测还会检查输入是否在方法返回后由主线程打印。"
+    ],
+    "hints": [
+      "用 `dispatch_get_main_queue()` 获取主队列。",
+      "把 `NSLog(@\"%@\", input);` 写在 `^{ … }` 里面。用 input 接收其他测试值。"
+    ],
+    "starter": "NSLog(@\"A\");\n\n// 在这里提交一个任务，打印 input\n\nNSLog(@\"C\");",
+    "solution": "NSLog(@\"A\");\n\ndispatch_async(dispatch_get_main_queue(), ^{\n    NSLog(@\"%@\", input);\n});\n\nNSLog(@\"C\");",
+    "cases": [
+      {
+        "input": "B",
+        "expected": [
+          "A",
+          "C",
+          "B"
+        ],
+        "label": "B",
+        "body": ""
+      },
+      {
+        "input": "小雨",
+        "expected": [
+          "A",
+          "C",
+          "小雨"
+        ],
+        "label": "小雨",
+        "body": ""
+      },
+      {
+        "input": "2026",
+        "expected": [
+          "A",
+          "C",
+          "2026"
+        ],
+        "label": "2026",
+        "body": ""
+      }
+    ],
+    "custom": "text",
+    "caller": "",
+    "extra": ""
+  },
+  {
+    "id": 2,
+    "title": "后台计算，回到主线程",
+    "section": "GCD 基础",
+    "signature": "void solve(NSInteger n)",
+    "goal": "在全局队列异步执行一次 `SlowSquare(n)`，把计算结果交给主队列打印。提交计算之后，当前方法直接打印“继续”。",
+    "provided": "参数 `n` 是整数。练习室提供 `NSInteger SlowSquare(NSInteger n)`，模拟耗时约 80 毫秒的计算，返回 n 的平方。",
+    "lesson": [
+      "异步也要选对队列",
+      "如果把慢计算提交给主队列，主线程执行它的时候还是会卡住。",
+      "`dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0)` 取得系统的全局并发队列。",
+      "把更新界面的代码放进主队列的 Block。这里用打印结果模拟更新标签。"
+    ],
+    "hints": [
+      "在外层 Block 内声明 `NSInteger value = SlowSquare(n);`。",
+      "内层再调用一次 `dispatch_async`，目标用主队列。用 `NSLog(@\"%ld\", (long)value);` 打印整数。"
+    ],
+    "starter": "dispatch_queue_t work =\n    dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0);\n\n// 1. 异步提交计算到 work\n// 2. 在计算完成后回主队列打印结果\n\nNSLog(@\"继续\");",
+    "solution": "dispatch_queue_t work =\n    dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0);\n\ndispatch_async(work, ^{\n    NSInteger value = SlowSquare(n);\n    dispatch_async(dispatch_get_main_queue(), ^{\n        NSLog(@\"%ld\", (long)value);\n    });\n});\n\nNSLog(@\"继续\");",
+    "cases": [
+      {
+        "input": "6",
+        "expected": [
+          "继续",
+          "36"
+        ],
+        "label": "6",
+        "body": ""
+      },
+      {
+        "input": "-4",
+        "expected": [
+          "继续",
+          "16"
+        ],
+        "label": "-4",
+        "body": ""
+      },
+      {
+        "input": "0",
+        "expected": [
+          "继续",
+          "0"
+        ],
+        "label": "0",
+        "body": ""
+      }
+    ],
+    "custom": "number",
+    "caller": "",
+    "extra": ""
+  },
+  {
+    "id": 3,
+    "title": "亲手触发一次回调",
+    "section": "Block 回调",
+    "signature": "void greet(NSString *name, void (^completion)(NSString *))",
+    "goal": "实现 `greet` 的函数体。把问候语“你好，名字”交给 `completion`，在函数返回后由主线程回调一次。你不用写任何日志。",
+    "provided": "参数有名字 `name` 和调用者传入的 Block `completion`。中文逗号也属于输出内容。",
+    "lesson": [
+      "是谁执行了回调？",
+      "调用者决定收到结果后做什么，把这段代码作为参数传给你。你决定何时调用它。",
+      "`void (^completion)(NSString *)` 表示这个 Block 接收一个字符串，没有返回值。用 `completion(text);` 就能执行它。",
+      "Block 本身不会自动异步执行。你需要安排在主队列的下一次执行机会调用它。"
+    ],
+    "hints": [
+      "用 `[NSString stringWithFormat:@\"你好，%@\", name]` 拼出问候语。",
+      "把 `completion(text);` 放在提交给主队列的 Block 里。不要再自己打印。"
+    ],
+    "starter": "NSString *text = [NSString stringWithFormat:@\"你好，%@\", name];\n\n// 在这里安排一次异步回调",
+    "solution": "NSString *text = [NSString stringWithFormat:@\"你好，%@\", name];\ndispatch_async(dispatch_get_main_queue(), ^{\n    completion(text);\n});",
+    "cases": [
+      {
+        "input": "小满",
+        "expected": [
+          "已返回",
+          "你好，小满"
+        ],
+        "label": "小满",
+        "body": ""
+      },
+      {
+        "input": "Alex",
+        "expected": [
+          "已返回",
+          "你好，Alex"
+        ],
+        "label": "Alex",
+        "body": ""
+      },
+      {
+        "input": "阿明",
+        "expected": [
+          "已返回",
+          "你好，阿明"
+        ],
+        "label": "阿明",
+        "body": ""
+      }
+    ],
+    "custom": "text",
+    "caller": "greet(name, ^(NSString *text) {\n    NSLog(@\"%@\", text);\n});\nNSLog(@\"已返回\");",
+    "extra": ""
+  },
+  {
+    "id": 4,
+    "title": "发出第一个 GET 请求",
+    "section": "网络请求",
+    "signature": "void solve(NSURL *url)",
+    "goal": "创建并启动一个 `NSURLSessionDataTask`。启动后立即打印“已发出”。在完成回调中，把响应数据解码为 UTF-8 字符串并打印。",
+    "provided": "练习室给你一个本机接口地址 `url`，本题固定返回 HTTP 200 和一段纯文本。无需拼接地址，也不用发起额外的 GCD 任务。",
+    "lesson": [
+      "网络请求怎么异步完成？",
+      "创建任务时把 Block 交给 URLSession。调用 `[task resume]` 才会启动请求，当前方法可以继续往下执行。",
+      "请求结束后，系统在会话的委托队列调用 Block，传入 `data`（内容）、`response`（响应信息）和 `error`（传输错误）。不要假定它在主线程。",
+      "本题只练习成功路径。下一题会加入找不到资源、服务异常和超时。"
+    ],
+    "hints": [
+      "在回调内用 `[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]` 解码。",
+      "在任务创建语句的分号之后、打印“已发出”之前，调用 `[task resume];`。"
+    ],
+    "starter": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithURL:url\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        // 将 data 转为字符串并打印\n    }];\n\n// 启动 task\nNSLog(@\"已发出\");",
+    "solution": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithURL:url\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        NSString *text = [[NSString alloc]\n            initWithData:data encoding:NSUTF8StringEncoding];\n        NSLog(@\"%@\", text);\n    }];\n[task resume];\nNSLog(@\"已发出\");",
+    "cases": [
+      {
+        "input": "hello",
+        "expected": [
+          "已发出",
+          "你好，iOS"
+        ],
+        "label": "中文",
+        "body": "你好，iOS"
+      },
+      {
+        "input": "swift",
+        "expected": [
+          "已发出",
+          "Hello, OC!"
+        ],
+        "label": "英文",
+        "body": "Hello, OC!"
+      },
+      {
+        "input": "north",
+        "expected": [
+          "已发出",
+          "杭州"
+        ],
+        "label": "城市",
+        "body": "杭州"
+      }
+    ],
+    "custom": "",
+    "caller": "",
+    "extra": ""
+  },
+  {
+    "id": 5,
+    "title": "区分超时和 HTTP 错误",
+    "section": "网络请求",
+    "signature": "void solve(NSURLRequest *request)",
+    "goal": "补全回调，恰好打印一行。超时打印“超时”，其他传输失败打印“网络错误”。收到 HTTP 响应时，2xx 打印“成功”，其余打印“HTTP 状态码”。",
+    "provided": "已准备好 `request`。每个用例都会发出真实的本机 HTTP 请求。可在下方切换 200、404、503 与超时。",
+    "lesson": [
+      "收到响应就算成功吗？",
+      "先检查 `error`。超时属于传输错误，错误码为 `NSURLErrorTimedOut`。",
+      "404 或 503 表示服务器确实给了响应，`error` 通常仍为 nil。将 response 转成 `NSHTTPURLResponse *`，读取 `statusCode`。",
+      "用 `return;` 结束当前 Block 可以避免一次失败又落入成功分支。"
+    ],
+    "hints": [
+      "先写 `if (error) { … return; }`。本题超时错误来自 NSURLErrorDomain。",
+      "判断 `status >= 200 && status < 300`。失败时用 `NSLog(@\"HTTP %ld\", (long)status);`。"
+    ],
+    "starter": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithRequest:request\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        // 先检查传输错误，再看 HTTP 状态码\n    }];\n[task resume];",
+    "solution": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithRequest:request\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        if (error) {\n            if ([error.domain isEqualToString:NSURLErrorDomain] &&\n                error.code == NSURLErrorTimedOut) {\n                NSLog(@\"超时\");\n            } else {\n                NSLog(@\"网络错误\");\n            }\n            return;\n        }\n        NSInteger status = [(NSHTTPURLResponse *)response statusCode];\n        if (status >= 200 && status < 300) {\n            NSLog(@\"成功\");\n        } else {\n            NSLog(@\"HTTP %ld\", (long)status);\n        }\n    }];\n[task resume];",
+    "cases": [
+      {
+        "input": "ok",
+        "expected": [
+          "成功"
+        ],
+        "label": "200",
+        "body": "{}"
+      },
+      {
+        "input": "missing",
+        "expected": [
+          "HTTP 404"
+        ],
+        "label": "404",
+        "body": "{\"message\":\"找不到用户\"}"
+      },
+      {
+        "input": "busy",
+        "expected": [
+          "HTTP 503"
+        ],
+        "label": "503",
+        "body": "{\"message\":\"服务繁忙\"}"
+      },
+      {
+        "input": "slow",
+        "expected": [
+          "超时"
+        ],
+        "label": "超时",
+        "body": "延迟 2 秒，超过 0.45 秒的请求超时设置"
+      }
+    ],
+    "custom": "",
+    "caller": "",
+    "extra": ""
+  },
+  {
+    "id": 6,
+    "title": "读懂服务器返回的 JSON",
+    "section": "网络请求",
+    "signature": "void solve(NSURLRequest *request)",
+    "goal": "本题所有请求都返回 HTTP 200。解码 JSON。若数字 `code` 为 0，打印字符串 `name`。非零时打印“业务失败”。解析失败、类型不对或缺少必要字段时打印“数据错误”。",
+    "provided": "输入是预先创建的 `request`。右下方会显示服务器实际返回的内容。按先后顺序检查字典、code、name。",
+    "lesson": [
+      "HTTP 200 也可能失败",
+      "HTTP 200 说明请求已正常得到响应。服务端仍可能用 JSON 里的 code 表示需要登录等业务情况。这里的 0 是练习接口的约定。",
+      "`JSONObjectWithData:options:error:` 负责把二进制内容变成 Foundation 对象。先判断类型，再读取字典的键。"
+    ],
+    "hints": [
+      "`[obj isKindOfClass:NSDictionary.class]` 可以判断结果是不是字典。",
+      "用 `[obj[@\"code\"] integerValue]` 读取数值。先确认 code 存在且类型正确。"
+    ],
+    "starter": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithRequest:request\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        if (error || !data) {\n            NSLog(@\"数据错误\");\n            return;\n        }\n        id obj = [NSJSONSerialization JSONObjectWithData:data\n            options:0 error:nil];\n        // 检查字段并打印一行结果\n    }];\n[task resume];",
+    "solution": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithRequest:request\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        if (error || !data) {\n            NSLog(@\"数据错误\");\n            return;\n        }\n        id obj = [NSJSONSerialization JSONObjectWithData:data\n            options:0 error:nil];\n        if (![obj isKindOfClass:NSDictionary.class] ||\n            ![obj[@\"code\"] isKindOfClass:NSNumber.class]) {\n            NSLog(@\"数据错误\");\n        } else if ([obj[@\"code\"] integerValue] != 0) {\n            NSLog(@\"业务失败\");\n        } else if (![obj[@\"name\"] isKindOfClass:NSString.class]) {\n            NSLog(@\"数据错误\");\n        } else {\n            NSLog(@\"%@\", obj[@\"name\"]);\n        }\n    }];\n[task resume];",
+    "cases": [
+      {
+        "input": "yu",
+        "expected": [
+          "小满"
+        ],
+        "label": "用户 1",
+        "body": "{\"code\":0,\"name\":\"小满\"}"
+      },
+      {
+        "input": "yan",
+        "expected": [
+          "阿言"
+        ],
+        "label": "用户 2",
+        "body": "{\"code\":0,\"name\":\"阿言\"}"
+      },
+      {
+        "input": "denied",
+        "expected": [
+          "业务失败"
+        ],
+        "label": "未登录",
+        "body": "{\"code\":401,\"message\":\"请先登录\"}"
+      },
+      {
+        "input": "bad",
+        "expected": [
+          "数据错误"
+        ],
+        "label": "损坏",
+        "body": "这段不是 JSON"
+      },
+      {
+        "input": "empty",
+        "expected": [
+          "数据错误"
+        ],
+        "label": "缺字段",
+        "body": "{\"code\":0}"
+      }
+    ],
+    "custom": "",
+    "caller": "",
+    "extra": ""
+  },
+  {
+    "id": 7,
+    "title": "封装成功与失败回调",
+    "section": "综合练习",
+    "signature": "void fetchUser(NSURLRequest *request, void (^completion)(NSString *, NSString *))",
+    "goal": "实现 `fetchUser`，成功时调用 `completion(name, nil)`，失败时调用 `completion(nil, 原因)`。保证只回调一次，且回到主线程。日志由调用者打印。",
+    "provided": "沿用前两题规则。传输失败返回“超时”或“网络错误”，HTTP 非 2xx 返回“HTTP 状态码”，业务 code 非 0 返回“业务失败”，无法解析或缺字段返回“数据错误”。",
+    "lesson": [
+      "两个 Block 分别做什么？",
+      "第一个是交给 URLSession 的完成处理器，系统在请求结束时调用它。第二个是外部传给你的 completion，你决定何时把结果交回去。",
+      "把各分支的结果放入 `name`、`message` 两个局部变量，最后只写一次派发到主队列的代码，能减少漏调或重复回调。"
+    ],
+    "hints": [
+      "可以先只完成一个成功用例，再逐步加 HTTP、解析和超时处理。",
+      "用 `dispatch_async(dispatch_get_main_queue(), ^{ completion(name, message); });` 交还结果。"
+    ],
+    "starter": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithRequest:request\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        NSString *name = nil;\n        NSString *message = nil;\n        // 按顺序检查 error、statusCode、JSON、业务 code\n        // 最后安排一次主线程回调\n    }];\n[task resume];",
+    "solution": "NSURLSessionDataTask *task =\n    [[NSURLSession sharedSession] dataTaskWithRequest:request\n    completionHandler:^(NSData *data, NSURLResponse *response,\n                        NSError *error) {\n        NSString *name = nil;\n        NSString *message = nil;\n        NSInteger status = [(NSHTTPURLResponse *)response statusCode];\n\n        if (error) {\n            message = error.code == NSURLErrorTimedOut\n                ? @\"超时\" : @\"网络错误\";\n        } else if (status < 200 || status >= 300) {\n            message = [NSString stringWithFormat:@\"HTTP %ld\", (long)status];\n        } else {\n            id obj = data ? [NSJSONSerialization JSONObjectWithData:data\n                options:0 error:nil] : nil;\n            if (![obj isKindOfClass:NSDictionary.class] ||\n                ![obj[@\"code\"] isKindOfClass:NSNumber.class]) {\n                message = @\"数据错误\";\n            } else if ([obj[@\"code\"] integerValue] != 0) {\n                message = @\"业务失败\";\n            } else if (![obj[@\"name\"] isKindOfClass:NSString.class]) {\n                message = @\"数据错误\";\n            } else {\n                name = obj[@\"name\"];\n            }\n        }\n        dispatch_async(dispatch_get_main_queue(), ^{\n            completion(name, message);\n        });\n    }];\n[task resume];",
+    "cases": [
+      {
+        "input": "yu",
+        "expected": [
+          "成功 · 小满"
+        ],
+        "label": "成功",
+        "body": "{\"code\":0,\"name\":\"小满\"}"
+      },
+      {
+        "input": "yan",
+        "expected": [
+          "成功 · 阿言"
+        ],
+        "label": "换用户",
+        "body": "{\"code\":0,\"name\":\"阿言\"}"
+      },
+      {
+        "input": "missing",
+        "expected": [
+          "失败 · HTTP 404"
+        ],
+        "label": "404",
+        "body": "{\"message\":\"找不到用户\"}"
+      },
+      {
+        "input": "denied",
+        "expected": [
+          "失败 · 业务失败"
+        ],
+        "label": "未登录",
+        "body": "{\"code\":401,\"message\":\"请先登录\"}"
+      },
+      {
+        "input": "bad",
+        "expected": [
+          "失败 · 数据错误"
+        ],
+        "label": "损坏",
+        "body": "这段不是 JSON"
+      },
+      {
+        "input": "empty",
+        "expected": [
+          "失败 · 数据错误"
+        ],
+        "label": "缺字段",
+        "body": "{\"code\":0}"
+      },
+      {
+        "input": "slow",
+        "expected": [
+          "失败 · 超时"
+        ],
+        "label": "超时",
+        "body": "延迟 2 秒，超过 0.45 秒的请求超时设置"
+      }
+    ],
+    "custom": "",
+    "caller": "fetchUser(request, ^(NSString *name, NSString *message) {\n    if (message) NSLog(@\"失败 · %@\", message);\n    else NSLog(@\"成功 · %@\", name);\n});",
+    "extra": ""
+  },
+  {
+    "id": 8,
+    "title": "等两个请求都完成",
+    "section": "综合练习",
+    "signature": "void solve(NSURL *leftURL, NSURL *rightURL)",
+    "goal": "同时发起左右两个请求，等两份结果都回来，在主线程按“左 + 右”打印一行。用例会交换两个接口的响应速度。不要阻塞主线程。",
+    "provided": "提供 `leftURL` 与 `rightURL`。本题约定两个接口均成功，内容为 UTF-8 纯文本。用 `dispatch_group` 协调它们。",
+    "lesson": [
+      "给每个请求记一笔",
+      "启动前调用 `dispatch_group_enter(group)`，在对应回调结束时调用 `dispatch_group_leave(group)`。每次进入都必须匹配一次离开。",
+      "两个请求都登记后，用 `dispatch_group_notify` 安排完成任务。不能仅把 resume 放进 dispatch_group_async 就认为请求已完成。",
+      "`__block` 允许 Block 修改外面的变量。本题两个回调各写不同变量，等两者都完成后再读取。"
+    ],
+    "hints": [
+      "先写左侧请求，复制一份改成右侧。将解码后的文字赋给 left 或 right，再调用 leave。",
+      "用 `dispatch_group_notify(group, dispatch_get_main_queue(), ^{ … });` 统一打印。"
+    ],
+    "starter": "dispatch_group_t group = dispatch_group_create();\n__block NSString *left;\n__block NSString *right;\n\n// 1. 登记并启动左侧请求，在回调中保存 left 并离组\n// 2. 同样处理右侧请求\n// 3. 两个都完成时，在主线程打印",
+    "solution": "dispatch_group_t group = dispatch_group_create();\n__block NSString *left;\n__block NSString *right;\n\ndispatch_group_enter(group);\n[[[NSURLSession sharedSession] dataTaskWithURL:leftURL\n    completionHandler:^(NSData *data, NSURLResponse *r, NSError *e) {\n        left = [[NSString alloc] initWithData:data\n            encoding:NSUTF8StringEncoding];\n        dispatch_group_leave(group);\n    }] resume];\n\ndispatch_group_enter(group);\n[[[NSURLSession sharedSession] dataTaskWithURL:rightURL\n    completionHandler:^(NSData *data, NSURLResponse *r, NSError *e) {\n        right = [[NSString alloc] initWithData:data\n            encoding:NSUTF8StringEncoding];\n        dispatch_group_leave(group);\n    }] resume];\n\ndispatch_group_notify(group, dispatch_get_main_queue(), ^{\n    NSLog(@\"%@ + %@\", left, right);\n});",
+    "cases": [
+      {
+        "input": "firstR",
+        "expected": [
+          "杭州 + 晴"
+        ],
+        "label": "右侧先回",
+        "body": "左侧 “杭州” 约 290 ms，右侧 “晴” 约 60 ms"
+      },
+      {
+        "input": "firstL",
+        "expected": [
+          "苏州 + 雨"
+        ],
+        "label": "左侧先回",
+        "body": "左侧 “苏州” 约 60 ms，右侧 “雨” 约 290 ms"
+      }
+    ],
+    "custom": "",
+    "caller": "",
+    "extra": ""
+  },
+  {
+    "id": 9,
+    "title": "自由实验",
+    "section": "实验区",
+    "signature": "void solve(NSString *input, NSURL *url)",
+    "goal": "在这里试自己的 Objective-C 代码。可以删掉示例，从空白开始。用 `NSLog` 查看每行的内容、线程和时间。",
+    "provided": "可编辑字符串 `input`。练习室还提供 `url`，指向本机 HTTP 200 测试接口，响应内容为 input 的 UTF-8 文本。",
+    "lesson": [
+      "可用环境",
+      "已导入 Foundation 和 GCD。运行从主线程开始。程序会等待大约 1.5 秒以收集异步日志。",
+      "这里没有 UIKit 控件，也不访问外部网站。只运行自己编写或理解的代码。"
+    ],
+    "hints": [
+      "用 `[NSThread isMainThread]` 可以判断当前线程是否是主线程。"
+    ],
+    "starter": "NSLog(@\"开始\");\ndispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{\n    NSLog(@\"%@\", input);\n    dispatch_async(dispatch_get_main_queue(), ^{\n        NSLog(@\"完成\");\n    });\n});",
+    "solution": "",
+    "cases": [
+      {
+        "input": "你好，OC",
+        "expected": [],
+        "label": "你好，OC",
+        "body": ""
+      }
+    ],
+    "custom": "text",
+    "caller": "",
+    "extra": ""
+  }
+]

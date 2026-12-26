@@ -1,0 +1,8 @@
+(version 1)
+(deny default)
+(allow process-exec (literal (param "EXE")))
+(allow file-read* (subpath "/System") (subpath "/Library") (subpath "/usr") (subpath "/private/var/db") (subpath "/private/var/run") (subpath "/private/etc") (subpath "/dev") (literal "/") (literal (param "EXE")))
+(allow file-read-metadata sysctl-read mach-lookup ipc-posix-shm*)
+(allow signal (target self))
+(allow network-outbound (remote tcp "localhost:PORT"))
+(allow system-socket)

@@ -1,0 +1,3 @@
+Sources/editor/** linguist-vendored
+*.png binary
+*.icns binary

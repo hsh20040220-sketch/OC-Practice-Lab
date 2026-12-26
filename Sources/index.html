@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:">
+<title>OC 练习室</title>
+<link rel="stylesheet" href="editor/codemirror.css">
+<link rel="stylesheet" href="editor/show-hint.css">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo" data-icon="logo"></span>OC 练习室</div>
+  <div class="divider"></div>
+  <button id="list"><i data-icon="list"></i>题目列表<i data-icon="down"></i></button>
+  <button class="square" title="上一题" id="prev"><i data-icon="left"></i></button>
+  <span id="position">01 / 08</span>
+  <button class="square" title="下一题" id="next"><i data-icon="right"></i></button>
+  <div class="space"></div>
+  <button id="free"><i data-icon="flask"></i><span>自由实验</span></button>
+  <div class="divider"></div>
+  <button class="light" id="run" title="只运行当前输入"><i data-icon="play"></i>运行<kbd>⌘ ↵</kbd></button>
+  <button class="solid" id="submit" title="检查全部用例"><i data-icon="check"></i>提交评测</button>
+</header>
+<main>
+  <section id="leftpane" class="panel">
+    <div class="bar tabs">
+      <button data-tab="problem" class="active"><i data-icon="page"></i>题目</button>
+      <button data-tab="concept"><i data-icon="book"></i>小课堂</button>
+      <button data-tab="answer"><i data-icon="bulb"></i>参考解法</button>
+    </div>
+    <article id="story"></article>
+    <footer><span id="progressText"></span><div id="track"></div><button id="goNext">下一题<i data-icon="right"></i></button></footer>
+  </section>
+  <div class="grip" id="vertical"></div>
+  <div id="workspace">
+    <section id="editPane" class="panel">
+      <div class="bar"><span class="title"><i data-icon="code"></i>代码</span>
+        <span class="subtle">Objective-C</span><div class="space"></div>
+        <button id="complete" title="显示代码补全 · ⌥ /">补全 <kbd>⌥ /</kbd></button>
+        <span id="saved" class="subtle">自动保存</span>
+        <button class="square" id="smaller" title="缩小字体">A−</button>
+        <button class="square" id="larger" title="放大字体">A+</button>
+        <button class="square" id="reset" title="还原起始代码，可撤销"><i data-icon="reset"></i></button>
+      </div>
+      <div id="signature"></div>
+      <div id="editor"></div>
+      <div id="endbrace">}</div>
+    </section>
+    <div class="grip" id="horizontal"></div>
+    <section id="bottom" class="panel">
+      <div class="bar tabs">
+        <button class="active" id="console"><i data-icon="terminal"></i>用例与输出</button>
+        <button id="trace"><i data-icon="pulse"></i>执行过程</button>
+        <div class="space"></div><span id="status" aria-live="polite"></span>
+      </div>
+      <div id="inspector"></div>
+    </section>
+  </div>
+</main>
+<dialog id="catalog">
+  <div class="bar"><b>题目列表</b><div class="space"></div><span id="total"></span>
+  <button id="close" class="square" aria-label="关闭"><i data-icon="cross"></i></button></div>
+  <div id="items"></div>
+</dialog>
+<script src="editor/codemirror.js"></script>
+<script src="editor/clike.js"></script>
+<script src="editor/matchbrackets.js"></script>
+<script src="editor/closebrackets.js"></script>
+<script src="editor/comment.js"></script>
+<script src="editor/show-hint.js"></script>
+<script src="completion.js"></script>
+<script src="lab.js"></script>
+</body>
+</html>
