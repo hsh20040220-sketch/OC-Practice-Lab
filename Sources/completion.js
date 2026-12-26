@@ -1,9 +1,10 @@
 // Local Objective-C suggestions for the method-body editor. No network or indexer.
 const ObjectiveCHints = (() => {
   const items = [];
-  const add = (label, detail, snippet, aliases = '') =>
-    items.push({label, detail, snippet: snippet || label, aliases});
-  const simple = (names, detail) => names.split(' ').forEach(name => add(name, detail));
+  const add = (label, detail, snippet, aliases = '', isType = false) =>
+    items.push({label, detail, snippet: snippet || label, aliases, isType});
+  const simple = (names, detail, isType = false) =>
+    names.split(' ').forEach(name => add(name, detail, name, '', isType));
 
   add('NSLog', '日志模板', 'NSLog(@"|");', 'log');
   add('dispatch_async', '异步提交到主队列',
@@ -29,11 +30,11 @@ const ObjectiveCHints = (() => {
     'dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{\n    |\n});');
   add('dispatch_time', '计算派发时间', 'dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC)');
   add('block', '无参 Block', '^{\n    |\n}');
-  simple('dispatch_queue_t dispatch_group_t dispatch_block_t dispatch_time_t dispatch_semaphore_t', 'GCD 类型');
+  simple('dispatch_queue_t dispatch_group_t dispatch_block_t dispatch_time_t dispatch_semaphore_t', 'GCD 类型', true);
   simple('DISPATCH_QUEUE_SERIAL DISPATCH_QUEUE_CONCURRENT DISPATCH_TIME_NOW DISPATCH_TIME_FOREVER QOS_CLASS_DEFAULT QOS_CLASS_USER_INITIATED QOS_CLASS_BACKGROUND QOS_CLASS_UTILITY', 'GCD 常量');
-  simple('NSString NSArray NSDictionary NSNumber NSInteger NSUInteger', 'Foundation 类型');
+  simple('NSString NSArray NSDictionary NSNumber NSInteger NSUInteger', 'Foundation 类型', true);
   add('NSLog', '仅函数名');
-  simple('NSData NSError NSJSONSerialization NSURLSession NSURLSessionDataTask NSURLRequest NSURLResponse NSHTTPURLResponse NSURL NSThread NSOperationQueue NSRunLoop NSRange NSNull NSMutableString NSMutableArray NSMutableDictionary NSMutableURLRequest NSObject NSTimeInterval', 'Foundation 类型');
+  simple('NSData NSError NSJSONSerialization NSURLSession NSURLSessionDataTask NSURLRequest NSURLResponse NSHTTPURLResponse NSURL NSThread NSOperationQueue NSRunLoop NSRange NSNull NSMutableString NSMutableArray NSMutableDictionary NSMutableURLRequest NSObject NSTimeInterval', 'Foundation 类型', true);
   simple('NSEC_PER_SEC NSEC_PER_MSEC', 'GCD 常量');
   simple('NSUTF8StringEncoding NSURLErrorDomain NSURLErrorTimedOut NSURLErrorCancelled NSURLErrorNotConnectedToInternet', 'Foundation 常量');
   simple('statusCode localizedDescription domain code integerValue stringValue class isMainThread currentThread mainThread sharedSession length count alloc init new', '属性或方法');
@@ -99,6 +100,24 @@ const ObjectiveCHints = (() => {
     return {text:text.replace('|',''), offset:cursor===-1?text.length:cursor};
   }
 
+  // The edit ends at the caret. Text already to its right belongs to the user.
+  function planInsert(item, indent, prefix, right) {
+    const word = right.match(/^[\p{ID_Continue}]+/u)?.[0] || '';
+    const head = item.label.slice(0,prefix.length);
+    if (word && prefix && head.toLowerCase() === prefix.toLowerCase() &&
+        item.label.slice(prefix.length) === word) {
+      // NSInt|eger: leave the matching tail in place and advance over it.
+      return {text:head, offset:item.label.length, reused:true};
+    }
+    const insert = buildText(item,indent,right);
+    if (word && item.isType) {
+      // NSIn|m = ...: add a separator without consuming m or its initializer.
+      insert.text += ' ';
+      insert.offset = insert.text.length;
+    }
+    return insert;
+  }
+
   function install(editor, getSignature, button) {
     let composing=false;
     const field=editor.getInputField();
@@ -112,16 +131,16 @@ const ObjectiveCHints = (() => {
       const prefix=line.slice(0,pos.ch).match(/@?[a-zA-Z_][\w]*$/)?.[0] || '';
       if(!manual && prefix.length<2)return null;
       const from={line:pos.line,ch:pos.ch-prefix.length};
-      const to={line:pos.line,ch:pos.ch+line.slice(pos.ch).match(/^\w*/)[0].length};
+      const to={line:pos.line,ch:pos.ch};
       const indent=line.match(/^\s*/)[0];
       const options=candidates(prefix,getSignature(),cm.getRange({line:0,ch:0},from));
       if(!options.length)return null;
       const suffix=line.slice(to.ch);
-      const list=options.filter(item=>
-        !(item.label==='NSLog' && item.snippet!==item.label && /^\s*\(/.test(suffix))
-      ).map(item=>{
-        const insert=buildText(item,indent,suffix);
-        const preview=item.label==='NSLog' ? insert.text : item.label;
+      const list=options.flatMap(item=>{
+        const insert=planInsert(item,indent,prefix,suffix);
+        if(item.label==='NSLog' && item.snippet!==item.label &&
+           (insert.reused || /^\s*\(/.test(suffix)))return [];
+        const preview=item.label==='NSLog' && !insert.reused ? insert.text : item.label;
         return {
           text:item.label,
           displayText:preview+' · '+item.detail,
@@ -130,6 +149,9 @@ const ObjectiveCHints = (() => {
             name.textContent=preview;detail.textContent=item.detail;node.append(name,detail);
           },
           hint(instance){
+            const caret=instance.getCursor();
+            if(instance.somethingSelected() || caret.line!==to.line || caret.ch!==to.ch ||
+               instance.getLine(to.line)!==line)return;
             const index=instance.indexFromPos(from);
             instance.replaceRange(insert.text,from,to,'complete');
             instance.setCursor(instance.posFromIndex(index+insert.offset));
@@ -155,6 +177,6 @@ const ObjectiveCHints = (() => {
     button.addEventListener('mousedown',e=>e.preventDefault());
     button.onclick=()=>{editor.focus();show(true)};
   }
-  return {install,candidates,buildText};
+  return {install,candidates,buildText,planInsert};
 })();
 if (typeof module!=='undefined')module.exports=ObjectiveCHints;
